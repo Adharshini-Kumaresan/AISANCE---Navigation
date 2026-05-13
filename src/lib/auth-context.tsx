@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import {
   onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, signOut, User,
+  GoogleAuthProvider, signInWithPopup,
 } from "firebase/auth";
 import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
@@ -21,6 +22,7 @@ interface AuthContextType {
   loading: boolean;
   firestoreReady: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<string>;  // returns the signed-in email
   signup: (email: string, password: string, fullName: string, vehicle: VehicleData) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -71,6 +73,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     await signInWithEmailAndPassword(auth, email, password);
+  };
+
+  const loginWithGoogle = async (): Promise<string> => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const cred = await signInWithPopup(auth, provider);
+    return cred.user.email ?? "";
   };
 
   const signup = async (
@@ -150,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, loading, firestoreReady, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, userProfile, loading, firestoreReady, login, loginWithGoogle, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -8,21 +8,26 @@ type Stage = "idle" | "loading" | "success" | "error";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, user, loading } = useAuth();
+  const { login, loginWithGoogle, user, loading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [stage, setStage] = useState<Stage>("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const ADMIN_EMAIL = "aisancenav@aisance.in";
+  // All emails in this set bypass waitlist and land on /dashboard (the maps page)
+  const ADMIN_EMAILS = new Set([
+    "aisancenav@aisance.in",
+    "kcadharshini@gmail.com",
+  ]);
+  const isAdmin = (e: string) => ADMIN_EMAILS.has(e.trim().toLowerCase());
 
   // Only redirect users who already have an active session (e.g. they navigated back to /login after logging in)
   // Do NOT redirect unauthenticated users — they should be able to use the login form freely
   useEffect(() => {
     if (!loading && user) {
       // Admin goes to the map dashboard; others go to their waitlist confirmation page
-      if (user.email === ADMIN_EMAIL) {
+      if (user.email && isAdmin(user.email)) {
         router.replace("/dashboard");
       } else {
         router.replace("/waitlist");
@@ -40,7 +45,7 @@ export default function LoginPage() {
       await login(email, password);
       setStage("success");
       // Admin email goes to the map dashboard; everyone else goes to their waitlist page
-      const destination = email.trim().toLowerCase() === ADMIN_EMAIL ? "/dashboard" : "/waitlist";
+      const destination = isAdmin(email) ? "/dashboard" : "/waitlist";
       setTimeout(() => router.push(destination), 1400);
     } catch (err: unknown) {
       const code = (err as { code?: string }).code ?? "";
@@ -54,6 +59,27 @@ export default function LoginPage() {
       } else {
         setErrorMsg(`ERROR: ${code || "Unknown authentication failure."}`);
         setStage("error");
+      }
+    }
+  };
+
+  const [googleStage, setGoogleStage] = useState<"idle"|"loading"|"error">("idle");
+  const [googleError, setGoogleError] = useState("");
+
+  const handleGoogleLogin = async () => {
+    setGoogleStage("loading");
+    setGoogleError("");
+    try {
+      const signedInEmail = await loginWithGoogle();
+      const destination = isAdmin(signedInEmail) ? "/dashboard" : "/waitlist";
+      router.push(destination);
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code ?? "";
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setGoogleStage("idle"); // user closed popup — not an error
+      } else {
+        setGoogleError("Google sign-in failed. Please try again.");
+        setGoogleStage("error");
       }
     }
   };
@@ -162,7 +188,7 @@ export default function LoginPage() {
                   borderRadius:10, padding:"10px 14px", marginBottom:20,
                   fontFamily:"var(--font-mono)", fontSize:"0.68rem", fontWeight:700,
                   color:"#1a8a00", boxShadow:"2px 2px 0 var(--lime)" }}>
-                ✓ AUTHENTICATION SUCCESSFUL — {email.trim().toLowerCase() === ADMIN_EMAIL ? "LAUNCHING MAP NAVIGATION..." : "REDIRECTING TO ACCOUNT SETUP..."}
+                ✓ AUTHENTICATION SUCCESSFUL — {isAdmin(email) ? "LAUNCHING MAP NAVIGATION..." : "REDIRECTING TO ACCOUNT SETUP..."}
               </motion.div>
             )}
             {stage === "error" && (
@@ -226,6 +252,43 @@ export default function LoginPage() {
             <span style={{ fontFamily:"var(--font-mono)",fontSize:"0.6rem",color:"#aaa",letterSpacing:"0.1em" }}>OR</span>
             <div style={{ flex:1,height:1,background:"rgba(0,0,0,0.1)" }}/>
           </div>
+
+          {/* ── Google Sign-In ── */}
+          {googleError && (
+            <div style={{ fontFamily:"var(--font-mono)",fontSize:"0.62rem",color:"var(--pink)",
+              background:"rgba(220,0,115,0.08)",border:"1.5px solid rgba(220,0,115,0.3)",
+              borderRadius:8,padding:"8px 12px",marginBottom:12,textAlign:"center" }}>
+              ⚠ {googleError}
+            </div>
+          )}
+          <button
+            onClick={handleGoogleLogin}
+            disabled={googleStage === "loading"}
+            style={{
+              width:"100%",padding:"12px 16px",
+              display:"flex",alignItems:"center",justifyContent:"center",gap:12,
+              fontFamily:"var(--font-mono)",fontWeight:700,fontSize:"0.78rem",
+              letterSpacing:"0.08em",textTransform:"uppercase",
+              background:googleStage==="loading" ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.9)",
+              border:"2.5px solid var(--ink)",borderRadius:10,
+              boxShadow:googleStage==="loading" ? "1px 1px 0 var(--ink)" : "4px 4px 0 var(--ink)",
+              transform:googleStage==="loading" ? "translate(3px,3px)" : "none",
+              cursor:googleStage==="loading" ? "not-allowed" : "pointer",
+              color:"var(--ink)",opacity:googleStage==="loading" ? 0.7 : 1,
+              transition:"all 0.12s ease",
+            }}
+          >
+            {/* Google G logo */}
+            {googleStage !== "loading" && (
+              <svg width="18" height="18" viewBox="0 0 48 48" style={{ flexShrink:0 }}>
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+              </svg>
+            )}
+            {googleStage === "loading" ? "SIGNING IN..." : "CONTINUE WITH GOOGLE"}
+          </button>
 
           <div style={{ textAlign:"center" }}>
             <p style={{ fontFamily:"var(--font-mono)",fontSize:"0.7rem",color:"#888",marginBottom:12 }}>
