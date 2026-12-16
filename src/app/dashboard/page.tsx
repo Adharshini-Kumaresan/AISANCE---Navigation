@@ -258,9 +258,9 @@ function Dashboard() {
                 { label:"DESTINATION", val:dest, set:setDest, ph:"Where are you going?" },
               ].map(f=>(
                 <div key={f.label}>
-                  <div style={{ fontFamily:"var(--font-mono)",fontSize:"0.55rem",color:"rgba(255,255,255,0.35)",
-                    marginBottom:5,letterSpacing:"0.12em" }}>{f.label}</div>
-                  <input value={f.val} onChange={e=>f.set(e.target.value)}
+                  <label htmlFor={`route-${f.label.toLowerCase()}`} style={{ display:"block",fontFamily:"var(--font-mono)",fontSize:"0.55rem",color:"rgba(255,255,255,0.35)",
+                    marginBottom:5,letterSpacing:"0.12em" }}>{f.label}</label>
+                  <input id={`route-${f.label.toLowerCase()}`} value={f.val} onChange={e=>f.set(e.target.value)}
                     placeholder={f.ph}
                     style={{ width:"100%",padding:"9px 12px",fontFamily:"var(--font-mono)",
                       fontSize:"0.72rem",background:"rgba(255,255,255,0.05)",
@@ -271,7 +271,7 @@ function Dashboard() {
             </div>
 
             {routeError && (
-              <div style={{ fontFamily:"var(--font-mono)",fontSize:"0.62rem",color:"#DC0073",
+              <div role="alert" style={{ fontFamily:"var(--font-mono)",fontSize:"0.62rem",color:"#DC0073",
                 background:"rgba(220,0,115,0.08)",border:"1px solid rgba(220,0,115,0.3)",
                 borderRadius:6,padding:"8px 10px",marginBottom:10 }}>
                 ⚠ {routeError}
@@ -315,7 +315,7 @@ function Dashboard() {
                 letterSpacing:"0.15em",marginBottom:10 }}>SELECT_ROUTE</div>
               <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
                 {routes.map(r=>(
-                  <motion.button key={r.id} onClick={()=>{ setSelectedRoute(r); addFeed(`Route selected: ${r.label}`,r.color); }}
+                  <motion.button key={r.id} aria-pressed={selectedRoute?.id===r.id} onClick={()=>{ setSelectedRoute(r); addFeed(`Route selected: ${r.label}`,r.color); }}
                     whileHover={{ scale:1.02 }} whileTap={{ scale:0.98 }}
                     style={{ padding:"10px 14px",border:`2px solid ${r.color}`,borderRadius:10,
                       background:selectedRoute?.id===r.id?`${r.color}22`:"rgba(255,255,255,0.03)",
@@ -390,7 +390,7 @@ function Dashboard() {
                 color:SEV_COL[activeHazard.severity],letterSpacing:"0.12em",flex:1,textAlign:"center" }}>
                 HAZARD_DETAIL // {activeHazard.severity}
               </span>
-              <button onClick={()=>setActiveHazard(null)}
+              <button aria-label="Close hazard details" onClick={()=>setActiveHazard(null)}
                 style={{ background:"none",border:"none",color:"rgba(255,255,255,0.5)",cursor:"pointer",fontSize:"1rem" }}>×</button>
             </div>
             <div style={{ background:"var(--bg)",padding:"20px" }}>
